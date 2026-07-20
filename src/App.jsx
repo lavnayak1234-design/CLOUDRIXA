@@ -120,16 +120,20 @@ export default function App() {
     : 'theme-sunny';
 
   return (
-    <div className={`min-h-screen flex flex-col relative p-6 transition-all duration-1000 ease-in-out overflow-x-hidden ${weatherThemeClass}`}>
+    <div className={`min-h-screen flex flex-col relative p-4 md:p-8 transition-all duration-1000 ease-in-out overflow-x-hidden ${weatherThemeClass}`}>
       {/* Background space/ambient overlays */}
+      <div className="bg-vignette"></div>
+      <div className="bg-glow-topleft"></div>
+      <div className="bg-glow-bottomright"></div>
+      <div className="bg-aurora"></div>
       <div className="background-stars"></div>
       <div className="ambient-glow"></div>
 
-      <header className="bg-slate-900/45 border border-white/8 backdrop-blur-md rounded-2xl px-7 py-4 flex flex-col sm:flex-row justify-between items-center z-30 relative shadow-2xl mb-6 gap-4">
+      <header className="premium-card px-6 md:px-8 py-4.5 flex flex-col sm:flex-row justify-between items-center z-30 relative mb-8 gap-4">
         <div className="flex items-center gap-3">
-          <CloudSun className="text-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]" size={32} />
-          <h1 className="text-2xl font-extrabold tracking-widest bg-gradient-to-r from-slate-50 via-slate-300 to-sky-400 bg-clip-text text-transparent">
-            CLOUD<span className="text-cyan-400 font-black">RIXA</span>
+          <CloudSun className="text-accent drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" size={34} />
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-widest bg-gradient-to-r from-slate-50 via-slate-200 to-sky-400 bg-clip-text text-transparent">
+            CLOUD<span className="text-accent font-black">RIXA</span>
           </h1>
         </div>
         
@@ -138,63 +142,65 @@ export default function App() {
           
           {/* Locate Me Button */}
           <button 
-            className={`bg-white/5 border border-white/8 rounded-full w-11 h-11 flex items-center justify-center text-slate-100 cursor-pointer hover:bg-white/10 hover:border-white/30 hover:text-cyan-400 hover:scale-105 transition-all duration-300 ${locating ? 'spinning' : ''}`}
+            className={`premium-btn w-11 h-11 ${locating ? 'spinning' : ''}`}
             onClick={handleLocateUser}
             disabled={loading}
             title="Use current location"
           >
-            <Navigation size={18} className={locating ? 'animate-pulse text-cyan-400' : ''} />
+            <Navigation size={18} className={locating ? 'animate-pulse text-accent' : ''} />
           </button>
 
           {/* Refresh Button */}
           <button 
-            className={`bg-white/5 border border-white/8 rounded-full w-11 h-11 flex items-center justify-center text-slate-100 cursor-pointer hover:bg-white/10 hover:border-white/30 hover:text-cyan-400 hover:scale-105 transition-all duration-300 ${loading && !locating ? 'spinning' : ''}`}
+            className={`premium-btn w-11 h-11 ${loading && !locating ? 'spinning' : ''}`}
             onClick={handleRefresh}
             disabled={loading}
             title="Refresh weather data"
           >
-            <RefreshCw size={18} className={loading && !locating ? 'animate-spin' : ''} />
+            <RefreshCw size={18} className={loading && !locating ? 'animate-spin text-accent' : ''} />
           </button>
         </div>
       </header>
 
-      <main className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-grow z-10 relative">
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow z-10 relative">
         {/* Left Section: 3D Interactive Globe */}
-        <section className="bg-slate-900/40 border border-white/8 backdrop-blur-md rounded-3xl shadow-2xl p-6 transition-all duration-300 hover:border-white/15 flex flex-col h-[calc(100vh-150px)] min-h-[550px] lg:h-auto">
-          <div className="flex flex-col mb-2">
-            <h2 className="text-lg font-bold tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent mb-1">3D World Navigator</h2>
-            <p className="text-[0.85rem] text-slate-300">Select preset cities or search to locate coordinates globally</p>
+        <section className="premium-card floating-card-1 p-6 flex flex-col h-[calc(100vh-200px)] min-h-[550px] lg:h-auto lg:col-span-5 xl:col-span-5">
+          <div className="flex flex-col mb-4">
+            <h2 className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent mb-1">3D World Navigator</h2>
+            <p className="text-xs text-text-secondary">Select preset cities or search to locate coordinates globally</p>
           </div>
           <Globe3D selectedCity={selectedCity} onSelectCity={handleSelectCity} />
         </section>
 
         {/* Right Section: Weather Details & 3D Visualizer */}
-        <section className="flex flex-col gap-6 lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto pr-1">
+        <section className="flex flex-col gap-8 lg:col-span-7 xl:col-span-7 lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto pr-1 scrollbar-custom">
           {error && (
-            <div className="bg-red-950/20 border border-red-500/20 rounded-3xl p-10 flex flex-col items-center justify-center text-center gap-4 animate-[fadeIn_0.6s_cubic-bezier(0.16,1,0.3,1)_forwards]">
-              <AlertCircle className="text-red-400" size={36} />
-              <h3 className="text-lg font-bold">Failed to Retrieve Weather</h3>
-              <p className="text-sm text-slate-300">{error}</p>
-              <button className="bg-red-500/15 border border-red-500/30 text-red-300 px-6 py-2.5 rounded-full font-semibold hover:bg-red-500/30 hover:text-white transition-all duration-300" onClick={handleRefresh}>Retry Connection</button>
+            <div className="premium-card p-10 flex flex-col items-center justify-center text-center gap-6 animate-fade-in">
+              <AlertCircle className="text-red-400 drop-shadow-[0_0_8px_rgba(248,113,113,0.4)]" size={48} />
+              <div className="flex flex-col gap-2">
+                <h3 className="text-xl font-bold text-white">Failed to Retrieve Weather</h3>
+                <p className="text-sm text-text-secondary max-w-md">{error}</p>
+              </div>
+              <button className="premium-btn px-8 py-3 font-semibold text-sm hover:text-white" onClick={handleRefresh}>Retry Connection</button>
             </div>
           )}
 
           {loading && !weatherData && (
-            <div className="bg-slate-900/40 border border-white/8 backdrop-blur-md rounded-3xl shadow-2xl p-6 h-[380px] flex items-center justify-center text-center">
+            <div className="premium-card p-6 h-[380px] flex items-center justify-center text-center">
               <div className="flex flex-col items-center gap-4">
-                <CloudSun size={64} className="text-cyan-400 drop-shadow-[0_0_10px_rgba(6,182,212,0.4)] animate-pulse" />
-                <p className="text-sm text-slate-300">Loading weather telemetry...</p>
+                <CloudSun size={64} className="text-accent drop-shadow-[0_0_12px_rgba(56,189,248,0.4)] animate-pulse" />
+                <p className="text-sm text-text-secondary">Loading weather telemetry...</p>
               </div>
             </div>
           )}
 
           {weatherData && (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-8 animate-fade-in">
               {/* 3D Animated Weather Visualizer Card */}
-              <div className="bg-slate-900/40 border border-white/8 backdrop-blur-md rounded-3xl shadow-2xl h-[250px] relative overflow-hidden p-0">
+              <div className="premium-card h-[260px] relative overflow-hidden p-0 hover:translate-y-0 hover:border-white/8 hover:shadow-2xl">
                 <div className="absolute top-4 left-4 right-4 flex justify-between items-center z-10 pointer-events-none">
-                  <span className="bg-red-500/20 border border-red-500/40 text-red-400 text-[0.7rem] font-bold px-2 py-0.5 rounded-full tracking-wider flex items-center gap-1.5 before:content-[''] before:w-1.5 before:h-1.5 before:bg-red-500 before:rounded-full before:inline-block before:animate-pulse">3D SIMULATION</span>
-                  <span className="bg-slate-900/60 border border-white/8 px-2.5 py-0.5 rounded-full text-[0.75rem] text-slate-300">
+                  <span className="bg-red-500/15 border border-red-500/30 text-red-400 text-[0.7rem] font-bold px-3 py-1 rounded-full tracking-wider flex items-center gap-1.5 before:content-[''] before:w-1.5 before:h-1.5 before:bg-red-500 before:rounded-full before:inline-block before:animate-pulse">3D SIMULATION</span>
+                  <span className="bg-slate-950/50 border border-white/5 backdrop-blur-md px-3 py-1 rounded-full text-[0.75rem] text-slate-300">
                     Local Time: {new Date(weatherData.current.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -205,15 +211,19 @@ export default function App() {
               </div>
 
               {/* Stats & Forecast */}
-              <WeatherInfo weather={weatherData} city={selectedCity} />
+              <div className="floating-card-2">
+                <WeatherInfo weather={weatherData} city={selectedCity} />
+              </div>
               
-              <Forecast weather={weatherData} />
+              <div className="floating-card-3">
+                <Forecast weather={weatherData} />
+              </div>
             </div>
           )}
         </section>
       </main>
 
-      <footer className="mt-10 text-center py-4 text-[0.8rem] text-slate-500 border-t border-white/5 z-10 relative">
+      <footer className="mt-12 text-center py-6 text-[0.8rem] text-text-secondary border-t border-white/5 z-10 relative">
         <p>Cloudrixa Weather Simulation &bull; Powered by Open-Meteo & Three.js</p>
       </footer>
     </div>
