@@ -1,11 +1,27 @@
-# React + TypeScript + Vite
+# Weather App (React + JavaScript + Vite)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern, fast, and responsive Weather Telemetry & Visualizer built using React, JavaScript, and Vite.
 
-Currently, two official plugins are available:
+## Tech Stack
+- **Framework:** React 19 (JavaScript / JSX)
+- **Build Tool:** Vite
+- **Styling:** Tailwind CSS v4
+- **Icons:** Lucide React
+- **API Integration:** Open-Meteo Weather API & Reverse Geocoding API
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
+- Real-time weather reporting based on user browser geolocation or searched city
+- Detailed metrics including humidity, wind speed, atmospheric pressure, visibility, sunrise, and sunset
+- Hourly (24h) and 7-day weather forecast views
+- Seamless city search debouncing and dropdown navigation
+- Glassmorphic dark UI with weather-responsive background gradient transitions
+
+## Scripts
+
+- `npm run dev` - Start development server
+- `npm run build` - Build production bundle
+- `npm run lint` - Run ESLint code quality checks
+- `npm run preview` - Preview production build locally
 
 ## React Compiler
 

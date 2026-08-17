@@ -1,34 +1,97 @@
 import { useState, useEffect } from 'react';
-import { CloudSun, RefreshCw, AlertCircle, Navigation } from 'lucide-react';
-import { fetchWeather } from './services/weatherApi';
+import { CloudSun, RefreshCw, AlertCircle, Navigation, X } from 'lucide-react';
+import { fetchWeather, getCityFromCoords } from './services/weatherApi';
 
 // Components
-import Globe3D from './components/Globe3D';
-import WeatherScene3D from './components/WeatherScene3D';
 import CitySearch from './components/CitySearch';
-import WeatherInfo, { getWeatherDetails } from './components/WeatherInfo';
+import WeatherInfo from './components/WeatherInfo';
+import { getWeatherDetails } from './utils/weatherUtils';
 import Forecast from './components/Forecast';
 
-const DEFAULT_CITY = {
+const FALLBACK_CITY = {
   id: 10001,
-  name: 'London',
-  latitude: 51.5074,
-  longitude: -0.1278,
-  country: 'United Kingdom',
+  name: 'New Delhi',
+  admin1: 'Delhi',
+  country: 'India',
+  latitude: 28.6139,
+  longitude: 77.2090,
 };
 
 export default function App() {
-  const [selectedCity, setSelectedCity] = useState(DEFAULT_CITY);
+  const [selectedCity, setSelectedCity] = useState(null);
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [refreshCount, setRefreshCount] = useState(0);
+  const [locationNotice, setLocationNotice] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
 
-  // Fetch weather when selected city or refresh trigger changes
+  // 1. Initial Load: Request user's live browser location
   useEffect(() => {
     let isMounted = true;
-    const getWeatherData = async () => {
+
+    const requestUserLocation = () => {
+      if (!navigator.geolocation) {
+        if (isMounted) {
+          setLocationNotice('Location access is disabled. Please allow location access or search for a city.');
+          setSelectedCity(FALLBACK_CITY);
+        }
+        return;
+      }
+
+      setLocating(true);
+      setLoading(true);
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          if (!isMounted) return;
+          const { latitude, longitude } = position.coords;
+          try {
+            const city = await getCityFromCoords(latitude, longitude);
+            if (isMounted) {
+              setSelectedCity(city);
+              setLocationNotice(null);
+            }
+          } catch (err) {
+            console.error('Reverse geocode error:', err);
+            if (isMounted) {
+              setSelectedCity({
+                id: Date.now(),
+                name: 'Current Location',
+                latitude,
+                longitude,
+                country: '',
+              });
+            }
+          } finally {
+            if (isMounted) setLocating(false);
+          }
+        },
+        (geoError) => {
+          console.warn('Geolocation error:', geoError.message);
+          if (isMounted) {
+            setLocating(false);
+            setLocationNotice('Location access is disabled. Please allow location access or search for a city.');
+            setSelectedCity(FALLBACK_CITY);
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    };
+
+    requestUserLocation();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // 2. Fetch weather when selectedCity or refresh trigger changes
+  useEffect(() => {
+    if (!selectedCity) return;
+
+    let isMounted = true;
+    const loadWeather = async () => {
       setLoading(true);
       setError(null);
       try {
@@ -38,7 +101,7 @@ export default function App() {
         }
       } catch (err) {
         if (isMounted) {
-          setError(err.message || 'Failed to fetch weather data. Please try again.');
+          setError(err.message || 'Failed to load weather data. Please try again.');
         }
       } finally {
         if (isMounted) {
@@ -47,7 +110,7 @@ export default function App() {
       }
     };
 
-    getWeatherData();
+    loadWeather();
 
     return () => {
       isMounted = false;
@@ -56,44 +119,34 @@ export default function App() {
 
   const handleSelectCity = (city) => {
     setSelectedCity(city);
+    setError(null);
   };
 
   const handleRefresh = () => {
     setRefreshCount((prev) => prev + 1);
   };
 
-  const handleLocateUser = () => {
+  const handleManualLocate = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      setLocationNotice('Geolocation is not supported by your browser.');
       return;
     }
+
     setLocating(true);
     setLoading(true);
-    
+    setLocationNotice(null);
+
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
         try {
-          // Reverse geocode to get city name
-          const response = await fetch(
-            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
-          );
-          const data = await response.json();
-          const cityName = data.city || data.locality || data.principalSubdivision || 'Current Location';
-          
-          setSelectedCity({
-            id: Date.now(),
-            name: cityName,
-            latitude,
-            longitude,
-            country: data.countryName || '',
-            admin1: data.principalSubdivision || '',
-          });
+          const city = await getCityFromCoords(latitude, longitude);
+          setSelectedCity(city);
         } catch (err) {
-          console.error('Error reverse geocoding:', err);
+          console.error('Locate error:', err);
           setSelectedCity({
             id: Date.now(),
-            name: 'My Location',
+            name: 'Current Location',
             latitude,
             longitude,
             country: '',
@@ -102,129 +155,125 @@ export default function App() {
           setLocating(false);
         }
       },
-      (error) => {
+      () => {
         setLocating(false);
         setLoading(false);
-        let msg = 'Failed to get location.';
-        if (error.code === error.PERMISSION_DENIED) {
-          msg = 'Location access denied. Please enable location permissions in your browser settings.';
-        }
-        alert(msg);
+        setLocationNotice('Location access is disabled. Please allow location access or search for a city.');
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
+  // Determine background weather theme class
   const weatherThemeClass = weatherData
     ? getWeatherDetails(weatherData.current.weather_code, weatherData.current.is_day === 1).themeClass
     : 'theme-sunny';
 
   return (
-    <div className={`min-h-screen flex flex-col relative p-4 md:p-8 transition-all duration-1000 ease-in-out overflow-x-hidden ${weatherThemeClass}`}>
-      {/* Background space/ambient overlays */}
-      <div className="bg-vignette"></div>
-      <div className="bg-glow-topleft"></div>
-      <div className="bg-glow-bottomright"></div>
-      <div className="bg-aurora"></div>
-      <div className="background-stars"></div>
-      <div className="ambient-glow"></div>
-
-      <header className="premium-card px-6 md:px-8 py-4.5 flex flex-col sm:flex-row justify-between items-center z-30 relative mb-8 gap-4">
+    <div className={`min-h-screen flex flex-col relative p-4 sm:p-6 md:p-8 transition-colors duration-500 overflow-x-hidden ${weatherThemeClass}`}>
+      {/* Header */}
+      <header className="premium-card px-5 sm:px-8 py-4 flex flex-col sm:flex-row justify-between items-center z-30 relative mb-6 gap-4">
         <div className="flex items-center gap-3">
-          <CloudSun className="text-accent drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" size={34} />
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-widest bg-gradient-to-r from-slate-50 via-slate-200 to-sky-400 bg-clip-text text-transparent">
-            CLOUD<span className="text-accent font-black">RIXA</span>
+          <CloudSun className="text-[#F5A623] shrink-0" size={30} />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-wide text-[#F5F5F5]">
+            WEATHER<span className="text-[#F5A623]">APP</span>
           </h1>
         </div>
-        
-        <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
           <CitySearch onSelectCity={handleSelectCity} />
-          
-          {/* Locate Me Button */}
-          <button 
-            className={`premium-btn w-11 h-11 ${locating ? 'spinning' : ''}`}
-            onClick={handleLocateUser}
+
+          {/* Current Location Button */}
+          <button
+            type="button"
+            className={`premium-btn w-10 h-10 sm:w-11 sm:h-11 shrink-0 ${locating ? 'opacity-70' : ''}`}
+            onClick={handleManualLocate}
             disabled={loading}
             title="Use current location"
+            aria-label="Use current location"
           >
-            <Navigation size={18} className={locating ? 'animate-pulse text-accent' : ''} />
+            <Navigation size={18} className={locating ? 'animate-pulse text-[#F5A623]' : 'text-[#9CA3AF] hover:text-[#F5F5F5]'} />
           </button>
 
           {/* Refresh Button */}
-          <button 
-            className={`premium-btn w-11 h-11 ${loading && !locating ? 'spinning' : ''}`}
+          <button
+            type="button"
+            className="premium-btn w-10 h-10 sm:w-11 sm:h-11 shrink-0"
             onClick={handleRefresh}
             disabled={loading}
             title="Refresh weather data"
+            aria-label="Refresh weather data"
           >
-            <RefreshCw size={18} className={loading && !locating ? 'animate-spin text-accent' : ''} />
+            <RefreshCw size={18} className={loading && !locating ? 'animate-spin text-[#F5A623]' : 'text-[#9CA3AF] hover:text-[#F5F5F5]'} />
           </button>
         </div>
       </header>
 
-      <main className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-grow z-10 relative">
-        {/* Left Section: 3D Interactive Globe */}
-        <section className="premium-card floating-card-1 p-6 flex flex-col h-[calc(100vh-200px)] min-h-[550px] lg:h-auto lg:col-span-5 xl:col-span-5">
-          <div className="flex flex-col mb-4">
-            <h2 className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent mb-1">3D World Navigator</h2>
-            <p className="text-xs text-text-secondary">Select preset cities or search to locate coordinates globally</p>
+      {/* Location Access Disabled Notice */}
+      {locationNotice && (
+        <div className="z-30 relative max-w-4xl mx-auto w-full mb-6 animate-fade-in">
+          <div className="bg-[#1D2126] border border-[#2A2F35] text-[#F5F5F5] px-5 py-3 rounded-xl flex items-center justify-between gap-3 text-sm">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle size={18} className="text-[#F5A623] shrink-0" />
+              <span>{locationNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLocationNotice(null)}
+              className="bg-transparent border-none text-[#9CA3AF] hover:text-[#F5F5F5] cursor-pointer"
+              aria-label="Dismiss notice"
+            >
+              <X size={16} />
+            </button>
           </div>
-          <Globe3D selectedCity={selectedCity} onSelectCity={handleSelectCity} />
-        </section>
+        </div>
+      )}
 
-        {/* Right Section: Weather Details & 3D Visualizer */}
-        <section className="flex flex-col gap-8 lg:col-span-7 xl:col-span-7 lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto pr-1 scrollbar-custom">
-          {error && (
-            <div className="premium-card p-10 flex flex-col items-center justify-center text-center gap-6 animate-fade-in">
-              <AlertCircle className="text-red-400 drop-shadow-[0_0_8px_rgba(248,113,113,0.4)]" size={48} />
-              <div className="flex flex-col gap-2">
-                <h3 className="text-xl font-bold text-white">Failed to Retrieve Weather</h3>
-                <p className="text-sm text-text-secondary max-w-md">{error}</p>
-              </div>
-              <button className="premium-btn px-8 py-3 font-semibold text-sm hover:text-white" onClick={handleRefresh}>Retry Connection</button>
+      {/* Main Content Area */}
+      <main className="max-w-6xl mx-auto w-full flex-grow z-10 relative">
+        {/* Loading State */}
+        {loading && !weatherData && (
+          <div className="premium-card p-12 flex flex-col items-center justify-center text-center my-8 min-h-[350px]">
+            <CloudSun size={56} className="text-[#F5A623] animate-pulse mb-4" />
+            <p className="text-base font-semibold text-[#9CA3AF]">Loading weather...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && !loading && (
+          <div className="premium-card p-10 flex flex-col items-center justify-center text-center gap-4 my-8 animate-fade-in">
+            <AlertCircle className="text-red-400" size={44} />
+            <h3 className="text-xl font-bold text-[#F5F5F5]">Weather Error</h3>
+            <p className="text-sm text-[#9CA3AF] max-w-md">{error}</p>
+            <button
+              type="button"
+              className="premium-btn px-6 py-2.5 font-semibold text-sm hover:text-[#F5A623] mt-2"
+              onClick={handleRefresh}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Weather Data Display */}
+        {weatherData && selectedCity && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Weather Metrics */}
+            <div className="lg:col-span-7 flex flex-col gap-6">
+              <WeatherInfo weather={weatherData} city={selectedCity} />
             </div>
-          )}
 
-          {loading && !weatherData && (
-            <div className="premium-card p-6 h-[380px] flex items-center justify-center text-center">
-              <div className="flex flex-col items-center gap-4">
-                <CloudSun size={64} className="text-accent drop-shadow-[0_0_12px_rgba(56,189,248,0.4)] animate-pulse" />
-                <p className="text-sm text-text-secondary">Loading weather telemetry...</p>
-              </div>
+            {/* Right Column: Forecast Overview */}
+            <div className="lg:col-span-5 flex flex-col gap-6">
+              <Forecast weather={weatherData} />
             </div>
-          )}
-
-          {weatherData && (
-            <div className="flex flex-col gap-8 animate-fade-in">
-              {/* 3D Animated Weather Visualizer Card */}
-              <div className="premium-card h-[260px] relative overflow-hidden p-0 hover:translate-y-0 hover:border-white/8 hover:shadow-2xl">
-                <div className="absolute top-4 left-4 right-4 flex justify-between items-center z-10 pointer-events-none">
-                  <span className="bg-red-500/15 border border-red-500/30 text-red-400 text-[0.7rem] font-bold px-3 py-1 rounded-full tracking-wider flex items-center gap-1.5 before:content-[''] before:w-1.5 before:h-1.5 before:bg-red-500 before:rounded-full before:inline-block before:animate-pulse">3D SIMULATION</span>
-                  <span className="bg-slate-950/50 border border-white/5 backdrop-blur-md px-3 py-1 rounded-full text-[0.75rem] text-slate-300">
-                    Local Time: {new Date(weatherData.current.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-                <WeatherScene3D 
-                  weatherCode={weatherData.current.weather_code} 
-                  isDay={weatherData.current.is_day === 1} 
-                />
-              </div>
-
-              {/* Stats & Forecast */}
-              <div className="floating-card-2">
-                <WeatherInfo weather={weatherData} city={selectedCity} />
-              </div>
-              
-              <div className="floating-card-3">
-                <Forecast weather={weatherData} />
-              </div>
-            </div>
-          )}
-        </section>
+          </div>
+        )}
       </main>
 
-      <footer className="mt-12 text-center py-6 text-[0.8rem] text-text-secondary border-t border-white/5 z-10 relative">
-        <p>Cloudrixa Weather Simulation &bull; Powered by Open-Meteo & Three.js</p>
+      {/* Footer */}
+      <footer className="mt-12 text-center py-4 text-xs text-[#6B7280] border-t border-[#2A2F35] z-10 relative">
+        <p>Made with ❤️ by lav nayak</p>
       </footer>
     </div>
   );

@@ -9,7 +9,7 @@ export async function searchCities(query) {
     );
     
     if (!response.ok) {
-      throw new Error(`Geocoding error: ${response.statusText}`);
+      throw new Error('City search failed. Please check network connection.');
     }
     
     const data = await response.json();
@@ -26,17 +26,17 @@ export async function searchCities(query) {
     }));
   } catch (error) {
     console.error('Error in searchCities:', error);
-    return [];
+    throw error;
   }
 }
 
 export async function fetchWeather(latitude, longitude) {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,visibility&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`;
     
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error(`Weather fetch error: ${response.statusText}`);
+      throw new Error('Failed to fetch weather data. Please try again.');
     }
     
     const data = await response.json();
@@ -61,6 +61,7 @@ export async function fetchWeather(latitude, longitude) {
         pressure_msl: data.current.pressure_msl,
         wind_speed_10m: data.current.wind_speed_10m,
         wind_direction_10m: data.current.wind_direction_10m,
+        visibility: data.current.visibility,
       },
       hourly: {
         time: data.hourly.time.slice(0, 24),
@@ -72,10 +73,45 @@ export async function fetchWeather(latitude, longitude) {
         weather_code: data.daily.weather_code,
         temperature_2m_max: data.daily.temperature_2m_max,
         temperature_2m_min: data.daily.temperature_2m_min,
+        sunrise: data.daily.sunrise,
+        sunset: data.daily.sunset,
       },
     };
   } catch (error) {
     console.error('Error in fetchWeather:', error);
     throw error;
+  }
+}
+
+export async function getCityFromCoords(latitude, longitude) {
+  try {
+    const response = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+    );
+    if (!response.ok) throw new Error('Reverse geocode failed');
+    const data = await response.json();
+    
+    const cityName = data.city || data.locality || data.principalSubdivision || 'Current Location';
+    const admin1 = data.principalSubdivision || '';
+    const country = data.countryName || '';
+    
+    return {
+      id: Date.now(),
+      name: cityName,
+      admin1: admin1 !== cityName ? admin1 : '',
+      country: country,
+      latitude,
+      longitude,
+    };
+  } catch (err) {
+    console.error('Error reverse geocoding:', err);
+    return {
+      id: Date.now(),
+      name: 'Current Location',
+      admin1: '',
+      country: '',
+      latitude,
+      longitude,
+    };
   }
 }
